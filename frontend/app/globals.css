@@ -1,0 +1,179 @@
+@import "tailwindcss";
+
+/* Arah visual dari folder "UI References": hitam pekat, cahaya oranye (RedSun, waitlist),
+   navigasi pil kaca di tengah (AI images, meditasi), judul besar dengan aksen serif miring,
+   dan kata raksasa bergaris di footer. Komponen: shadcn/ui. */
+
+@custom-variant dark (&:is(.dark *));
+
+:root {
+  --radius: 0.9rem;
+  --background: #05070e;
+  --foreground: #f1f5fc;
+  --card: #0c101b;
+  --card-foreground: #f1f5fc;
+  --popover: #0f1422;
+  --popover-foreground: #f1f5fc;
+  --primary: #5b9bf5;
+  --primary-foreground: #04101f;
+  --warm: #ff9447;
+  --secondary: #171d2e;
+  --secondary-foreground: #f1f5fc;
+  --muted: #131827;
+  --muted-foreground: #939db2;
+  --accent: #1b2234;
+  --accent-foreground: #f1f5fc;
+  --destructive: #e5484d;
+  --border: rgb(255 255 255 / 0.1);
+  --input: rgb(255 255 255 / 0.14);
+  --ring: #8ab8ff;
+  --good: #5fd39a;
+  --bad: #ff8a80;
+}
+
+@theme inline {
+  --font-sans: var(--font-geist), system-ui, sans-serif;
+  --font-serif: var(--font-instrument), Georgia, serif;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-good: var(--good);
+  --color-warm: var(--warm);
+  --color-bad: var(--bad);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 6px);
+  --animate-accordion-down: accordion-down 0.25s ease-out;
+  --animate-accordion-up: accordion-up 0.25s ease-out;
+  @keyframes accordion-down { from { height: 0; } to { height: var(--radix-accordion-content-height); } }
+  @keyframes accordion-up { from { height: var(--radix-accordion-content-height); } to { height: 0; } }
+}
+
+@layer base {
+  * { border-color: var(--border); }
+  html { scroll-behavior: smooth; color-scheme: dark; }
+  body { background: var(--background); color: var(--foreground); font-family: var(--font-sans); overflow-x: clip; }
+  h1 { font-size: clamp(2.25rem, 4.6vw, 3.5rem); font-weight: 500; line-height: 1.04; letter-spacing: -0.04em; }
+  h2 { font-size: 1.35rem; font-weight: 500; letter-spacing: -0.025em; }
+  h3 { font-size: 1.05rem; font-weight: 500; }
+  small { display: block; color: var(--muted-foreground); }
+  button, [role=tab] { cursor: pointer; }
+  a:not([data-slot]) { text-underline-offset: 3px; }
+  td a, p a { text-decoration: underline; text-decoration-color: rgb(255 255 255 / .3); }
+  td a:hover, p a:hover { text-decoration-color: var(--primary); }
+}
+
+@layer components {
+  .wrap { width: min(1140px, 100% - 32px); margin-inline: auto; }
+  .serif { font-family: var(--font-serif); font-style: italic; font-weight: 400; letter-spacing: -0.01em; }
+  .display { font-family: var(--font-serif); font-weight: 400; letter-spacing: -0.015em; }
+  .num { text-align: right; font-variant-numeric: tabular-nums; }
+  .plus { color: var(--good); font-variant-numeric: tabular-nums; }
+  .minus, .error { color: var(--bad); }
+  .muted { color: var(--muted-foreground); }
+
+  /* Permukaan kaca. */
+  .glass { background: linear-gradient(180deg, rgb(255 255 255 / .09), rgb(255 255 255 / .03)); border: 1px solid rgb(255 255 255 / .12);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / .1), 0 20px 60px rgb(0 0 0 / .45); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); }
+  /* Kartu dengan cahaya oranye tipis di tepi atas. */
+  .lit { position: relative; isolation: isolate; }
+  .lit::before { content: ""; position: absolute; inset: -1px 12% auto; height: 1px; background: linear-gradient(90deg, transparent, var(--primary), var(--warm), transparent); }
+  .lit::after { content: ""; position: absolute; inset: 0 0 auto; height: 55%; border-radius: inherit; z-index: -1; pointer-events: none;
+    background: radial-gradient(60% 100% at 40% 0%, rgb(91 155 245 / .18), transparent 70%), radial-gradient(40% 70% at 80% 0%, rgb(255 148 71 / .12), transparent 70%); }
+
+  /* Horizon: busur cahaya seperti referensi RedSun. */
+  .horizon { position: absolute; left: 50%; width: max(1300px, 130vw); aspect-ratio: 1; translate: -50% 0; border-radius: 50%; pointer-events: none;
+    background: radial-gradient(circle at 50% 0%, #081226 0%, var(--background) 34%);
+    box-shadow: 0 -2px 0 #cfe2ff, 0 -10px 30px 2px rgb(91 155 245 / .85), 0 -40px 110px 20px rgb(46 100 220 / .45), inset 0 30px 60px -10px rgb(91 155 245 / .7);
+    animation: breathe 7s ease-in-out infinite alternate; }
+
+  /* Garis cahaya melengkung seperti referensi waitlist. */
+  .streaks { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+  .streaks i { position: absolute; left: 50%; top: 50%; width: 980px; height: 300px; border-radius: 50%; border-top: 3px solid #6aa8ff; filter: blur(4px); opacity: .95;
+    translate: -50% -50%; rotate: -14deg; animation: drift 11s ease-in-out infinite alternate; }
+  .streaks i:nth-child(2) { width: 760px; height: 220px; rotate: 9deg; border-top-width: 14px; filter: blur(22px); animation-delay: -4s; }
+  .streaks i:nth-child(3) { width: 1180px; height: 420px; rotate: -24deg; border-color: var(--warm); opacity: .45; animation-delay: -7s; }
+
+  /* Kata raksasa bergaris di dasar halaman. */
+  .giant-word { font-size: 22vw; line-height: .78; font-weight: 700; letter-spacing: -0.06em; text-align: center; user-select: none; white-space: nowrap;
+    color: transparent; -webkit-text-stroke: 1px rgb(255 255 255 / .28); background: linear-gradient(180deg, rgb(255 255 255 / .12), transparent 80%); -webkit-background-clip: text; background-clip: text; }
+
+  .rise { animation: rise .8s cubic-bezier(.2,.8,.2,1) both; }
+  .marquee { display: flex; gap: 12px; width: max-content; animation: slide 36s linear infinite; }
+
+  /* Halaman aplikasi. */
+  .page { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; padding-block: 28px 96px; }
+  .stack { display: grid; gap: 20px; }
+  .row { display: flex; align-items: center; gap: 12px; }
+  .between { justify-content: space-between; }
+  .page-head { display: flex; justify-content: space-between; align-items: end; flex-wrap: wrap; gap: 16px; padding-block: 16px 4px; }
+  .page-head p { margin-top: 8px; }
+  .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+  .actions.end { justify-content: flex-end; }
+  .back { justify-self: start; color: var(--muted-foreground); }
+  .back:hover { color: var(--foreground); }
+  .cards { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
+  .split { display: grid; gap: 20px; grid-template-columns: 5fr 7fr; }
+  .split.even { grid-template-columns: 1fr 1fr; align-items: start; }
+  .chart { position: relative; height: 260px; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; }
+  .stats > div { padding: 22px; border-radius: var(--radius-xl); border: 1px solid var(--border); background: var(--card); }
+  .stats dt { color: var(--muted-foreground); font-size: .875rem; }
+  .stats dd { margin-top: 10px; font-size: 1.75rem; font-weight: 500; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+  .dot { width: 8px; height: 8px; border-radius: 99px; }
+
+  fieldset.bare { border: 0; padding: 0; margin: 0; min-width: 0; display: grid; gap: 16px; }
+  .field { display: grid; gap: 8px; align-content: start; }
+  .field .error { font-size: .875rem; }
+  .check { display: flex; align-items: center; gap: 10px; font-size: .9rem; }
+  .filters { display: flex; flex-wrap: wrap; gap: 8px; }
+  .filters > * { flex: 1 1 150px; width: auto; }
+  .filters > button { flex: 0 0 auto; }
+  .inline-form fieldset, form.inline-form:not(:has(fieldset)) { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; }
+  .inline-form .field { flex: 1 1 220px; }
+  .grid-3 { display: grid; gap: 16px; grid-template-columns: repeat(3, 1fr); }
+
+  .transfers li, .participants li { display: grid; align-items: center; gap: 12px; padding: 14px 0; border-top: 1px solid var(--border); }
+  .transfers li { grid-template-columns: 1fr auto auto; }
+  .participants li { grid-template-columns: 1fr 160px 130px; }
+  .participants li > strong { grid-column: 3; text-align: right; font-weight: 500; }
+  .big { font-size: 1.35rem; font-weight: 500; font-variant-numeric: tabular-nums; }
+  .state { padding: 24px 0; text-align: center; }
+
+  .map { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; align-items: center; }
+  .map svg { width: 100%; max-height: 420px; }
+  .map circle { fill: #141a2a; stroke: rgb(255 255 255 / .25); stroke-width: 1.5; }
+  .map circle.in { stroke: var(--primary); stroke-width: 3; filter: drop-shadow(0 0 18px rgb(91 155 245 / .8)); }
+  .map text { font-size: 17px; font-weight: 500; fill: var(--foreground); }
+  .flow { stroke: var(--warm); stroke-width: 2.5; stroke-dasharray: 8 9; animation: flow .8s linear infinite; }
+  .map-list { display: grid; gap: 8px; }
+  .map-list li { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; padding: 16px 18px; border: 1px solid var(--border); border-radius: var(--radius); background: rgb(255 255 255 / .03); }
+}
+
+@media (max-width: 760px) {
+  .split, .split.even, .map, .grid-3 { grid-template-columns: 1fr; }
+  .transfers li { grid-template-columns: 1fr auto; }
+  .participants li { grid-template-columns: 1fr 100px 100px; gap: 8px; }
+}
+@keyframes rise { from { translate: 0 28px; opacity: 0; filter: blur(8px); } }
+@keyframes breathe { to { filter: brightness(1.18); } }
+@keyframes drift { to { translate: -46% -58%; scale: 1.08; } }
+@keyframes slide { to { translate: -50% 0; } }
+@keyframes flow { to { stroke-dashoffset: -17; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
