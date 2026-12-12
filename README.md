@@ -1,178 +1,220 @@
-# fp-pbkk-splitbill
+# SplitBill — Smart Expense Sharing
 
-Final Project PBKK (C) 2026 — **SplitBill, Smart Expense Sharing**.
+Final Project PBKK (C) 2026.
 
-Aplikasi web untuk mencatat pengeluaran bersama, membagi tagihan otomatis (rata, nominal pasti, persentase),
-melihat saldo tiap anggota, dan saran pelunasan paling ringkas ("siapa harus bayar siapa").
+SplitBill adalah aplikasi web untuk mencatat pengeluaran bersama, membagi tagihan secara otomatis, dan menunjukkan
+siapa harus membayar siapa. Sasarannya mahasiswa yang patungan untuk nongkrong, liburan, kos, dan kegiatan kelompok.
+Masalah yang diselesaikan: hitungan patungan manual rawan salah, dan utang antar teman sulit dilacak.
 
 ## Fitur
 
-- Register, login, logout (Sanctum SPA, session cookie). Role sistem `admin` dan `user`; role grup `owner` dan `member`.
-- CRUD grup, anggota (user terdaftar via email atau tamu), pengeluaran, kategori (admin), user (admin).
-- Pembagian otomatis dalam integer rupiah; sisa pembulatan Rp1 per orang dari `member_id` terkecil.
-- Saldo per anggota, saran pelunasan (maksimal n−1 transfer), catat pelunasan sebagian/penuh.
-- Pencarian dan filter (grup, pengeluaran, user, kategori).
-- Dashboard user dan admin dengan grafik Chart.js.
-- Laporan PDF per grup dan laporan global admin (Dompdf).
-- Responsif (Bootstrap 5), validasi di server (Form Request) dan di browser (atribut HTML).
+- **Akun dan role:** register, login, logout. Role sistem `admin` dan `user`; role grup `owner` dan `member`.
+- **Grup dan anggota:** anggota bisa user terdaftar (lewat email) atau tamu yang cukup diisi namanya.
+- **Pengeluaran:** judul, nominal, kategori, tanggal, pembayar, catatan; dibagi rata, per nominal, atau per persentase.
+- **Saldo dan pelunasan:** saldo tiap anggota, saran transfer paling ringkas, dan pencatatan pelunasan (boleh sebagian).
+- **Pencarian dan filter** pada daftar grup, pengeluaran, dan user.
+- **Dashboard** user dan admin dengan grafik.
+- **Laporan PDF** per grup dan laporan global untuk admin.
+- **Admin:** kelola user dan kategori, pantau semua grup (read-only).
 
-## Stack
+## Hak akses
 
-Laravel 13 (PHP 8.4.1+), MySQL 9 (lokal, test, dan VPS memakai versi mayor yang sama), Blade + Bootstrap 5 +
-JavaScript `fetch` ke REST API `/api/v1`, Vite, Chart.js, barryvdh/laravel-dompdf, PHPUnit.
-
-## Kebutuhan
-
-PHP 8.4.1+ (ekstensi pdo_mysql, mbstring, intl, bcmath, xml), Composer 2, Node.js 20+ dan npm, MySQL 9.
-
-## Jalankan dengan Docker
-
-Cukup butuh Docker (di Mac: Docker Desktop). PHP, Composer, Node, dan MySQL tidak perlu dipasang.
-
-```bash
-docker compose up -d --build                  # buka http://localhost:8000
-SEED_DEMO=true docker compose up -d --build   # sekaligus isi akun dan data demo
-docker compose logs -f app                    # lihat log
-docker compose down                           # berhenti, data tetap ada
-```
-
-Migrasi dan `ProductionSeeder` jalan otomatis setiap container start. `docker compose down -v` **menghapus database**.
-Jika folder berisi `.env`, nilainya dipakai oleh Compose.
-
-| Variabel `.env` | Default | Keterangan |
+| Role | Level | Bisa apa |
 | --- | --- | --- |
-| `APP_PORT` | `8000` | Port di mesin host |
-| `APP_BIND` | `127.0.0.1` | `0.0.0.0` agar bisa diakses dari luar |
-| `APP_URL` | `http://localhost:8000` | Alamat yang dibuka di browser |
-| `SANCTUM_STATEFUL_DOMAINS` | `localhost` dan `127.0.0.1` pada `APP_PORT` | Wajib diisi jika diakses lewat IP atau domain lain, jika tidak login gagal |
-| `DB_PASSWORD` | `splitbill` | Tentukan sebelum start pertama; mengubahnya kemudian membuat koneksi ditolak |
-| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | kosong | Akun admin pertama |
-| `APP_KEY` | dibuat otomatis | Disimpan di volume `app-storage` |
+| `admin` | Sistem | Semua hak user, plus kelola user dan kategori, melihat semua grup (read-only), dashboard dan laporan global |
+| `user` | Sistem | Membuat dan mengikuti grup, mencatat pengeluaran dan pelunasan, mengunduh laporan PDF grupnya |
+| `owner` | Grup | Pembuat grup: ubah/hapus grup, kelola anggota, ubah/hapus semua transaksi di grup |
+| `member` | Grup | Melihat grup, menambah pengeluaran, mengubah/menghapus pengeluaran buatannya sendiri |
 
-### Docker di VPS
+Otorisasi dijaga di server lewat Policy (`GroupPolicy`, `ExpensePolicy`, `SettlementPolicy`) dan middleware
+`EnsureAdmin` / `EnsureActiveUser`, bukan hanya dengan menyembunyikan tombol di UI. User nonaktif tidak bisa login.
 
-Isi `.env` di VPS (jangan aktifkan `SEED_DEMO`):
+## Arsitektur
 
-```dotenv
-APP_ENV=production
-APP_DEBUG=false
-APP_URL=https://domain-kamu
-SANCTUM_STATEFUL_DOMAINS=domain-kamu
-SESSION_SECURE_COOKIE=true
-DB_PASSWORD=password-yang-kuat
-ADMIN_EMAIL=...
-ADMIN_PASSWORD=...
+```text
+Browser ─► frontend/ (Next.js) ──rewrites──► Laravel (REST API /api/v1 + PDF) ─► MySQL
 ```
 
-`APP_BIND` biarkan default; Nginx di host yang meneruskan dari internet:
+- **Backend:** Laravel. Semua operasi data lewat REST API `/api/v1` (`routes/api.php`). Route halaman dan unduhan PDF
+  ada di `routes/web.php`.
+- **Frontend:** `frontend/` adalah aplikasi Next.js (tampilan terbaru). Browser hanya berbicara ke Next.js, yang
+  meneruskan `/api`, `/sanctum`, dan link PDF ke Laravel. Dengan begitu cookie sesi tetap satu origin dan tidak perlu CORS.
+  Tampilan lama berbasis Blade + Bootstrap (`resources/views`, `resources/js`) masih dilayani langsung oleh Laravel.
+- **Auth:** Laravel Sanctum mode SPA (session cookie, tanpa token). Client memanggil `GET /sanctum/csrf-cookie`, lalu
+  mengirim header `X-XSRF-TOKEN` pada request non-GET.
+- **Logika hitung** berada di service class murni (`app/Services`), bukan di controller atau view.
 
-```nginx
-server {
-    listen 80;
-    server_name domain-kamu;
+### Tech stack
 
-    location / {
-        proxy_pass http://127.0.0.1:8000;
-        proxy_set_header Host $host;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto $scheme;
-    }
-}
+| Bagian | Teknologi |
+| --- | --- |
+| Backend | Laravel 13, PHP 8.4 |
+| Database | MySQL 9 (InnoDB, `utf8mb4_unicode_ci`) |
+| Auth | Laravel Sanctum (SPA, session cookie) |
+| Frontend | Next.js 16, React 19, Tailwind CSS 4, komponen Radix/shadcn, Chart.js |
+| Tampilan lama | Blade, Bootstrap 5, JavaScript `fetch`, Vite |
+| PDF | barryvdh/laravel-dompdf |
+| Test | PHPUnit (Feature dan Unit) |
+| Infrastruktur | Docker (image terpisah untuk Laravel dan Next.js), Docker Compose |
+
+### Struktur folder
+
+```text
+app/
+  Enums/        UserRole, MemberRole, SplitType
+  Http/
+    Controllers/Api/   Auth, Dashboard, Group, Member, Expense, Balance, Settlement, Category
+    Controllers/Api/Admin/   Dashboard, User, Category, Group
+    Controllers/Web/   Page, Report (PDF)
+    Middleware/        EnsureAdmin, EnsureActiveUser
+    Requests/          satu Form Request per operasi tulis (validasi di server)
+    Resources/         satu API Resource per model
+  Models/       User, Category, Group, GroupMember, Expense, ExpenseSplit, Settlement
+  Policies/     GroupPolicy, ExpensePolicy, SettlementPolicy
+  Services/     SplitCalculator, BalanceService, DebtSimplifier, ReportService
+database/       migrations, factories, seeders
+frontend/       aplikasi Next.js (app/, components/, lib/)
+resources/      view Blade dan JavaScript untuk tampilan lama, termasuk template PDF
+tests/          Unit/ (service), Feature/ (API dan otorisasi)
+deploy/         berkas pendukung deploy
 ```
 
-Pasang HTTPS dengan `sudo certbot --nginx -d domain-kamu`. Update aplikasi:
+### Konvensi
 
-```bash
-docker compose exec -T db sh -c 'mysqldump --single-transaction --no-tablespaces -u splitbill -p"$MYSQL_PASSWORD" splitbill' > ~/backup_$(date +%F_%H%M).sql
-git pull
-docker compose up -d --build
-```
+- Nama kode, tabel, dan field API memakai bahasa Inggris; teks UI dan pesan validasi Laravel memakai bahasa Indonesia.
+- Uang disimpan dan dikirim sebagai **integer rupiah**, tidak pernah float.
+- Tanggal di API berformat `YYYY-MM-DD`; timezone aplikasi `Asia/Jakarta`.
+- Operasi tulis yang menyentuh lebih dari satu tabel memakai `DB::transaction`.
 
-## Instalasi lokal (tanpa Docker)
+## Aturan bisnis
 
-```bash
-git clone <repo> splitbill && cd splitbill
-composer install
-npm install
-cp .env.example .env
-php artisan key:generate
-```
+Total bagian semua peserta harus selalu sama persis dengan nominal pengeluaran.
 
-Buat database dan user MySQL (sekali saja):
+### Pembagian (`SplitCalculator`)
 
-```sql
-CREATE DATABASE splitbill CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-CREATE DATABASE splitbill_test CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-CREATE USER 'splitbill'@'localhost' IDENTIFIED BY 'password-anda';
-GRANT ALL PRIVILEGES ON splitbill.* TO 'splitbill'@'localhost';
-GRANT ALL PRIVILEGES ON splitbill_test.* TO 'splitbill'@'localhost';
-```
-
-Isi di `.env`: `DB_PASSWORD`, serta `ADMIN_EMAIL` dan `ADMIN_PASSWORD` (akun admin dari `ProductionSeeder`).
-`SANCTUM_STATEFUL_DOMAINS` harus berisi host:port yang dipakai di browser (default `localhost:8000,127.0.0.1:8000`).
-
-```bash
-php artisan migrate --seed     # di APP_ENV=local juga mengisi data demo
-npm run build                  # atau: npm run dev (saat mengembangkan)
-php artisan serve              # buka http://localhost:8000
-```
-
-### Akun demo (hanya lokal, `DemoSeeder`)
-
-| Email | Password | Role |
+| `split_type` | Input per peserta | Perhitungan |
 | --- | --- | --- |
-| admin@splitbill.test | password | admin |
-| andi@splitbill.test | password | user (owner grup "Liburan Bali") |
-| budi@splitbill.test | password | user |
-| citra@splitbill.test | password | user |
+| `equal` | `member_id` | `floor(amount / n)` |
+| `exact` | `member_id`, `amount` | Dipakai apa adanya; jumlahnya harus sama dengan nominal |
+| `percentage` | `member_id`, `percentage` | `floor(amount × bp / 10000)`; total harus tepat 100% |
 
-Grup "Liburan Bali" berisi contoh acuan PRD: saldo Andi +Rp516.666, Budi −Rp333.333, Citra −Rp183.333.
+- Persentase disimpan sebagai *basis point* integer (33,33% = `3333`).
+- Sisa pembulatan dibagikan Rp1 per orang, mulai dari `member_id` terkecil.
+- Nominal pengeluaran 1 sampai 1.000.000.000. Pembayar tidak wajib ikut menjadi peserta.
+- Hasil hitung di browser hanya pratinjau; angka yang disimpan selalu hasil hitung server.
 
-## Test
+### Saldo (`BalanceService`)
 
-```bash
-php artisan test   # memakai database terpisah splitbill_test (lihat phpunit.xml)
+```text
+net = total_dibayar − total_bagian + pelunasan_dikirim − pelunasan_diterima
 ```
 
-## Deploy ke VPS tanpa Docker
+`net > 0` berarti berhak menerima, `net < 0` berarti masih berutang. Jumlah `net` semua anggota dalam grup selalu 0.
+Saldo dihitung dari transaksi saat diminta, tidak disimpan di tabel.
 
-Database dibangun dari nol hanya dengan migrasi dan seeder. Jangan import manual atau ubah tabel lewat phpMyAdmin.
+### Saran pelunasan (`DebtSimplifier`)
 
-`.env` di VPS:
+Penerima (`net > 0`) dan pembayar (`net < 0`) masing-masing diurutkan dari nilai absolut terbesar (seri: `member_id`
+terkecil), lalu dipasangkan teratas dengan teratas, ditransfer sebesar nilai terkecil dari keduanya, diulang sampai
+semua saldo 0. Hasilnya paling banyak `n − 1` transfer.
 
-```dotenv
-APP_ENV=production
-APP_DEBUG=false
-APP_URL=https://domain-kamu
-SANCTUM_STATEFUL_DOMAINS=domain-kamu
-SESSION_SECURE_COOKIE=true
-DB_DATABASE=splitbill
-DB_USERNAME=splitbill        # user khusus aplikasi, bukan root; port MySQL tidak dibuka ke internet
-DB_PASSWORD=...
-ADMIN_EMAIL=...
-ADMIN_PASSWORD=...           # hanya dipakai saat akun admin pertama kali dibuat
+Contoh: Andi membayar Villa Rp900.000 (rata), Budi membayar Makan Rp100.000 (rata), Citra membayar Transport
+Rp150.000 (Andi Rp50.000 dan Budi Rp100.000). Saldo akhir Andi +516.666, Budi −333.333, Citra −183.333, sehingga
+sarannya: Budi ke Andi Rp333.333 dan Citra ke Andi Rp183.333.
+
+### Pelunasan, anggota, dan penghapusan
+
+- Pelunasan: pengirim harus berutang, penerima harus berpiutang, dan nominal tidak boleh melebihi nilai terkecil dari
+  utang pengirim dan piutang penerima. Pelunasan langsung dihitung; koreksi dilakukan dengan menghapusnya.
+- Pembuat grup otomatis menjadi `owner`; satu grup punya satu owner dan owner tidak bisa dihapus.
+- Anggota hanya bisa dihapus jika saldonya 0 (soft delete, riwayatnya tetap tampil). Menambah email yang pernah
+  dihapus me-restore anggota lama.
+- Grup hanya bisa dihapus jika semua saldo 0.
+- Pengeluaran atau pelunasan yang melibatkan anggota terhapus terkunci sampai anggota itu ditambahkan kembali.
+- Kategori yang sudah dipakai tidak bisa dihapus, hanya dinonaktifkan. User yang punya keanggotaan atau transaksi
+  juga hanya bisa dinonaktifkan, dan admin tidak bisa menghapus akunnya sendiri.
+
+Pelanggaran aturan di atas dijawab API dengan status `409`.
+
+## Database
+
+Tujuh tabel aplikasi. Tabel grup bernama `expense_groups` karena `GROUPS` adalah reserved word di MySQL.
+
+```mermaid
+erDiagram
+    users ||--o{ expense_groups : creates
+    users ||--o{ group_members : joins
+    expense_groups ||--o{ group_members : has
+    expense_groups ||--o{ expenses : has
+    expense_groups ||--o{ settlements : has
+    categories ||--o{ expenses : classifies
+    group_members ||--o{ expenses : pays
+    expenses ||--|{ expense_splits : split_into
+    group_members ||--o{ expense_splits : owes
+    group_members ||--o{ settlements : sends_or_receives
 ```
 
-`php artisan key:generate` dijalankan sekali saja pada deploy pertama. `DemoSeeder` tidak berjalan di production,
-jadi tidak ada akun berpassword default.
+| Tabel | Isi | Catatan |
+| --- | --- | --- |
+| `users` | Akun, `role` (`admin`/`user`), `is_active` | Email unik |
+| `categories` | Nama, ikon, warna, `is_active` | Dikelola admin |
+| `expense_groups` | Nama, deskripsi, `created_by` | |
+| `group_members` | Anggota grup, `role` (`owner`/`member`), `user_id` kosong untuk tamu | Soft delete; unik per (`group_id`, `user_id`) |
+| `expenses` | Pengeluaran, `split_type`, `paid_by_member_id` | Indeks (`group_id`, `expense_date`) |
+| `expense_splits` | Bagian tiap peserta per pengeluaran, `percentage_bp` | Unik per (`expense_id`, `member_id`) |
+| `settlements` | Pelunasan `from_member_id` ke `to_member_id` | |
 
-Urutan deploy:
+- Foreign key ke anggota dan user memakai `RESTRICT`; data anak grup ikut terhapus (`CASCADE`) bersama grupnya.
+  Karena itu penghapusan grup berjalan berurutan dalam satu transaksi: pelunasan, pengeluaran, anggota, lalu grup.
+- Kolom pilihan (`role`, `split_type`) bertipe `VARCHAR` yang dipetakan ke PHP backed enum, sehingga menambah nilai
+  tidak perlu mengubah tabel.
+- Skema hanya diubah lewat migrasi (satu tabel satu file); migrasi yang sudah berjalan di server tidak diedit,
+  perubahan dibuat sebagai migrasi baru. Migrasi hanya mengubah struktur; data awal diisi seeder.
+- `ProductionSeeder` (aman diulang): tujuh kategori awal dan satu akun admin dari `ADMIN_EMAIL` / `ADMIN_PASSWORD`;
+  password admin hanya diisi saat akun pertama kali dibuat. `DemoSeeder` (data contoh) hanya untuk pengembangan.
 
-```bash
-php artisan down
-mysqldump --single-transaction --no-tablespaces -u splitbill -p splitbill > ~/backup_$(date +%F_%H%M).sql
-git pull
-composer install --no-dev --optimize-autoloader
-npm ci && npm run build
-php artisan optimize:clear
-php artisan migrate --force
-php artisan db:seed --class=ProductionSeeder --force
-php artisan optimize
-php artisan up
-```
+## REST API
 
-Pada deploy pertama, lewati `down`, `mysqldump`, dan `up`.
-**Jangan pernah** menjalankan `migrate:fresh`, `migrate:refresh`, atau `db:wipe` di VPS.
+Base URL `/api/v1`. Semua endpoint butuh login kecuali register dan login. Sukses dibungkus `data`; daftar
+berhalaman memakai format paginator Laravel; hapus berhasil membalas `204`.
 
-Aturan migrasi: satu tabel satu file; migrasi yang sudah di-deploy tidak diedit (buat migrasi baru);
-kolom baru pada tabel berisi data harus `nullable` atau punya default; hapus/rename kolom dilakukan bertahap.
+| Area | Endpoint |
+| --- | --- |
+| Auth | `POST auth/register`, `POST auth/login`, `POST auth/logout`, `GET auth/me`, `PUT auth/profile`, `PUT auth/password` |
+| Dashboard dan kategori | `GET dashboard`, `GET categories` |
+| Grup | `GET/POST groups`, `GET/PUT/DELETE groups/{group}` |
+| Anggota | `GET/POST groups/{group}/members`, `PUT/DELETE groups/{group}/members/{member}` |
+| Pengeluaran | `GET/POST groups/{group}/expenses`, `GET/PUT/DELETE groups/{group}/expenses/{expense}` |
+| Saldo | `GET groups/{group}/balances` (saldo dan saran pelunasan) |
+| Pelunasan | `GET/POST groups/{group}/settlements`, `DELETE groups/{group}/settlements/{settlement}` |
+| Admin | `GET admin/dashboard`, CRUD `admin/users`, CRUD `admin/categories`, `GET admin/groups` dan `admin/groups/{group}` |
+
+Resource di bawah `groups/{group}` selalu dicek milik grup tersebut (*scoped binding*); jika bukan, balasannya 404.
+
+| Status | Arti |
+| --- | --- |
+| 401 | Belum login |
+| 403 | Tidak punya hak akses |
+| 404 | Tidak ditemukan |
+| 409 | Melanggar aturan bisnis (mis. saldo belum 0) |
+| 419 | Token CSRF tidak valid |
+| 422 | Validasi gagal; detail per field ada di `errors` |
+
+Unduhan PDF (`/groups/{group}/report/pdf` dan `/admin/reports/expenses/pdf`) dibuat oleh `ReportService` dan Dompdf.
+
+## Pengujian
+
+PHPUnit, dengan database MySQL terpisah (`splitbill_test`, lihat `phpunit.xml`) agar data pengembangan tidak tersentuh.
+
+- `tests/Unit`: `SplitCalculator` dan `DebtSimplifier`.
+- `tests/Feature`: autentikasi, hak akses, grup, anggota, pengeluaran, pelunasan, dashboard, laporan, admin, seeder,
+  dan `ReferenceExampleTest` yang memverifikasi contoh perhitungan di atas.
+
+## Infrastruktur
+
+- `Dockerfile` membangun image Laravel (PHP 8.4 + Apache, aset Vite sudah terbangun); `frontend/Dockerfile` membangun
+  image Next.js. `docker-compose.yml` mendefinisikan tiga service: `web` (Next.js), `app` (Laravel), dan `db` (MySQL).
+  Saat `app` start, `docker/entrypoint.sh` menjalankan migrasi dan `ProductionSeeder`.
+- `deploy/` berisi berkas pendukung untuk menjalankan backend dan database di sebuah VM: skrip penyiapan server,
+  konfigurasi Nginx sebagai reverse proxy, dan contoh `.env`. Frontend dapat dipasang terpisah di Vercel dengan `API_URL`
+  yang menunjuk ke backend.

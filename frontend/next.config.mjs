@@ -1,8 +1,11 @@
-// Browser hanya bicara ke Next.js; API, cookie Sanctum, dan PDF diteruskan ke Laravel.
 const api = process.env.API_URL ?? 'http://localhost:8080';
 
+if (process.env.VERCEL && !process.env.API_URL) {
+  throw new Error('Isi environment variable API_URL di Vercel, contoh: https://api.contoh.com (tanpa garis miring di akhir).');
+}
+
 export default {
-  output: 'standalone',
+  output: process.env.VERCEL ? undefined : 'standalone',
   turbopack: { root: import.meta.dirname },
   outputFileTracingRoot: import.meta.dirname,
   async rewrites() {
