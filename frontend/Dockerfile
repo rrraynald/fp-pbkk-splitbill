@@ -3,7 +3,7 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
 COPY . .
-# Tujuan proxy API ditanam saat build.
+RUN chmod -R a+rX .
 ARG API_URL=http://app
 RUN API_URL=$API_URL npm run build
 

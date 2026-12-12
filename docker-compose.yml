@@ -21,7 +21,7 @@ services:
       DB_PASSWORD: ${DB_PASSWORD:-splitbill}
       SESSION_DRIVER: file
       SESSION_SECURE_COOKIE: ${SESSION_SECURE_COOKIE:-false}
-      SANCTUM_STATEFUL_DOMAINS: ${SANCTUM_STATEFUL_DOMAINS:-localhost:${APP_PORT:-8000},127.0.0.1:${APP_PORT:-8000}}
+      SANCTUM_STATEFUL_DOMAINS: ${SANCTUM_STATEFUL_DOMAINS:-localhost:${APP_PORT:-8000},127.0.0.1:${APP_PORT:-8000}},localhost:${WEB_PORT:-3001},127.0.0.1:${WEB_PORT:-3001}
       CACHE_STORE: file
       QUEUE_CONNECTION: sync
       ADMIN_EMAIL: ${ADMIN_EMAIL:-}
@@ -32,6 +32,17 @@ services:
     depends_on:
       db:
         condition: service_healthy
+
+  web:
+    build:
+      context: ./frontend
+      args:
+        API_URL: http://app
+    restart: unless-stopped
+    ports:
+      - "${APP_BIND:-127.0.0.1}:${WEB_PORT:-3001}:3001"
+    depends_on:
+      - app
 
   db:
     image: mysql:9.7

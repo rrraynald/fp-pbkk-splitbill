@@ -4,10 +4,10 @@
 !.env.example
 node_modules
 vendor
+frontend
 public/build
 public/hot
 public/storage
-# Cache lokal berisi paket dev; kalau ikut tersalin, app gagal boot di image.
 bootstrap/cache/*.php
 storage/logs/*.log
 storage/framework/cache/data/*
@@ -18,3 +18,4 @@ storage/*.key
 .phpunit.result.cache
 CLAUDE.md
 PRD.md
+deploy
