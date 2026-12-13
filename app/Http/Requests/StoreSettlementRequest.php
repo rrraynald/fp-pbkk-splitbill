@@ -45,16 +45,11 @@ class StoreSettlementRequest extends FormRequest
             if ($validator->errors()->isNotEmpty()) {
                 return;
             }
-            $from = $this->integer('from_member_id');
-            $to = $this->integer('to_member_id');
-            $nets = app(BalanceService::class)->nets([$from, $to]);
-
-            if ($nets[$from]['net'] >= 0) {
-                $validator->errors()->add('from_member_id', 'Pengirim tidak punya utang.');
-            } elseif ($nets[$to]['net'] <= 0) {
-                $validator->errors()->add('to_member_id', 'Penerima tidak punya piutang.');
-            } elseif ($this->integer('amount') > ($max = min(-$nets[$from]['net'], $nets[$to]['net']))) {
-                $validator->errors()->add('amount', 'Nominal maksimal Rp'.number_format($max, 0, ',', '.').'.');
+            $problem = app(BalanceService::class)->settlementProblem(
+                $this->integer('from_member_id'), $this->integer('to_member_id'), $this->integer('amount'),
+            );
+            if ($problem) {
+                $validator->errors()->add(...$problem);
             }
         }];
     }

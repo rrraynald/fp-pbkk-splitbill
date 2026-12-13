@@ -22,6 +22,7 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::get('expenses/{expense}', [PageController::class, 'expense']);
         Route::get('expenses/{expense}/edit', [PageController::class, 'expenseForm'])->can('update', 'expense');
         Route::get('report/pdf', [ReportController::class, 'group']);
+        Route::get('report/csv', [ReportController::class, 'groupCsv']);
     });
 
     Route::middleware('admin')->prefix('admin')->group(function () {

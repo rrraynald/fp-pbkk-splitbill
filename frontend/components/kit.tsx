@@ -139,10 +139,10 @@ export function useApi<T = any>(path: string | null) {
 }
 
 /** Daftar berhalaman dengan filter. */
-export function usePaged<T = any>(path: string) {
+export function usePaged<T = any>(path: string | null) {
   const [filters, setFilters] = useState<Record<string, unknown>>({});
   const [page, setPage] = useState(1);
-  const result = useApi<{ data: T[]; meta: any; total_amount?: number }>(`${path}?${query({ ...filters, page })}`);
+  const result = useApi<{ data: T[]; meta: any; total_amount?: number }>(path && `${path}?${query({ ...filters, page })}`);
   return { ...result, setPage, search: (f: Record<string, unknown>) => { setFilters(f); setPage(1); result.reload(); } };
 }
 

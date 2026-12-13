@@ -11,6 +11,7 @@ import { useEffect, useState } from 'react';
 import { Back, Badge, Category, Field, Form, Modal, Net, PageHead, Pager, State, Table, useApi, useFeedback, usePaged } from '@/components/kit';
 import { api } from '@/lib/api';
 import { date, money, monthStart, today } from '@/lib/format';
+import type { Balances, Category as CategoryRow, Group, Member, Settlement, Suggestion } from '@/lib/types';
 
 const TABS = { expenses: 'Expenses', members: 'Members', balances: 'Balances', settlements: 'Payments', report: 'Report' };
 
@@ -21,16 +22,18 @@ export default function GroupPage() {
   const { toast, confirm } = useFeedback();
   const [tab, setTab] = useState('expenses');
   const [editing, setEditing] = useState(false);
-  const [guest, setGuest] = useState<any>(null);
-  const [settle, setSettle] = useState<any>(null);
+  const [guest, setGuest] = useState<Member | null>(null);
+  const [settle, setSettle] = useState<Partial<Suggestion> | null>(null);
+  const [editPayment, setEditPayment] = useState<Settlement | null>(null);
   const [memberType, setMemberType] = useState('email');
 
-  const group = useApi<{ data: any }>(base);
-  const categories = useApi<{ data: any[] }>('/categories');
+  const group = useApi<{ data: Group }>(base);
+  const categories = useApi<{ data: CategoryRow[] }>('/categories');
   const expenses = usePaged(`${base}/expenses`);
-  const members = useApi<{ data: any[] }>(`${base}/members`);
-  const balances = useApi<{ data: any }>(`${base}/balances`);
-  const settlements = usePaged(`${base}/settlements`);
+  const members = useApi<{ data: Member[] }>(`${base}/members`);
+  // Saldo dan pelunasan hanya diminta saat tab-nya dibuka; dimuat ulang tiap tab dibuka lagi.
+  const balances = useApi<{ data: Balances }>(tab === 'balances' ? `${base}/balances` : null);
+  const settlements = usePaged<Settlement>(tab === 'settlements' ? `${base}/settlements` : null);
 
   useEffect(() => {
     const hash = location.hash.slice(1);
@@ -55,7 +58,7 @@ export default function GroupPage() {
     }
   }
 
-  const canSettle = (s: any) => owner || [s.from.id, s.to.id].includes(g.my_member_id);
+  const canSettle = (s: Suggestion) => owner || [s.from.id, s.to.id].includes(g.my_member_id);
 
   return (
     <>
@@ -167,7 +170,12 @@ export default function GroupPage() {
             { head: 'To', cell: (s: any) => s.to.name },
             { head: 'Note', cell: (s: any) => s.note ?? '–' },
             { head: 'Amount', num: true, cell: (s: any) => money(s.amount) },
-            { head: 'Actions', num: true, cell: (s: any) => s.can.delete && <Button variant="outline" size="sm" onClick={() => remove(`Delete the payment of ${money(s.amount)} from ${s.from.name} to ${s.to.name}?`, `${base}/settlements/${s.id}`, refresh)}>Delete</Button> },
+            { head: 'Actions', num: true, cell: (s: Settlement) => (
+              <div className="flex justify-end gap-2">
+                {s.can.update && <Button variant="outline" size="sm" onClick={() => setEditPayment(s)}>Edit</Button>}
+                {s.can.delete && <Button variant="outline" size="sm" onClick={() => remove(`Delete the payment of ${money(s.amount)} from ${s.from.name} to ${s.to.name}?`, `${base}/settlements/${s.id}`, refresh)}>Delete</Button>}
+              </div>
+            ) },
           ]} />
           <Pager meta={settlements.data?.meta} go={settlements.setPage} />
         </Card>
@@ -175,11 +183,12 @@ export default function GroupPage() {
 
       {tab === 'report' && (
         <Card className="gap-4 px-6" role="tabpanel">
-          <h2>Download PDF report</h2>
+          <h2>Download report</h2>
           <form className="inline-form" method="GET" action={`${base}/report/pdf`}>
             <Field label="From date" name="date_from" type="date" required defaultValue={monthStart()} />
             <Field label="To date" name="date_to" type="date" required defaultValue={today()} />
             <Button>Download PDF</Button>
+            <Button type="submit" variant="outline" formAction={`${base}/report/csv`}>Download CSV</Button>
           </form>
         </Card>
       )}
@@ -195,6 +204,16 @@ export default function GroupPage() {
       <Modal open={!!guest} title="Rename guest" onClose={() => setGuest(null)}>
         <Form onSubmit={async (body) => { await api('PUT', `${base}/members/${guest.id}`, body); setGuest(null); toast('Guest renamed.'); refresh(); }}>
           <Field label="Guest name" name="name" required maxLength={100} defaultValue={guest?.name} />
+          <Button className="w-full">Save</Button>
+        </Form>
+      </Modal>
+
+      <Modal open={!!editPayment} title="Edit payment" onClose={() => setEditPayment(null)}>
+        <Form onSubmit={async (body) => { await api('PUT', `${base}/settlements/${editPayment!.id}`, body); setEditPayment(null); toast('Payment updated.'); refresh(); }}>
+          <p className="muted">{editPayment?.from.name} to {editPayment?.to.name}. To change who pays whom, delete this payment and record a new one.</p>
+          <Field label="Amount (Rp)" name="amount" type="number" required min={1} step={1} defaultValue={editPayment?.amount} />
+          <Field label="Payment date" name="paid_at" type="date" required defaultValue={editPayment?.paid_at} />
+          <Field label="Note (optional)" name="note" maxLength={255} defaultValue={editPayment?.note ?? ''} />
           <Button className="w-full">Save</Button>
         </Form>
       </Modal>

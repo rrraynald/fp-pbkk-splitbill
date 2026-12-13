@@ -14,7 +14,7 @@ Masalah yang diselesaikan: hitungan patungan manual rawan salah, dan utang antar
 - **Saldo dan pelunasan:** saldo tiap anggota, saran transfer paling ringkas, dan pencatatan pelunasan (boleh sebagian).
 - **Pencarian dan filter** pada daftar grup, pengeluaran, dan user.
 - **Dashboard** user dan admin dengan grafik.
-- **Laporan PDF** per grup dan laporan global untuk admin.
+- **Laporan PDF** per grup dan laporan global untuk admin, serta **ekspor CSV** daftar pengeluaran per grup.
 - **Admin:** kelola user dan kategori, pantau semua grup (read-only).
 
 ## Hak akses
@@ -125,7 +125,8 @@ sarannya: Budi ke Andi Rp333.333 dan Citra ke Andi Rp183.333.
 ### Pelunasan, anggota, dan penghapusan
 
 - Pelunasan: pengirim harus berutang, penerima harus berpiutang, dan nominal tidak boleh melebihi nilai terkecil dari
-  utang pengirim dan piutang penerima. Pelunasan langsung dihitung; koreksi dilakukan dengan menghapusnya.
+  utang pengirim dan piutang penerima. Pelunasan langsung dihitung. Koreksi bisa dengan mengubah nominal, tanggal, dan catatan (pengirim dan penerima tetap; batas nominal dihitung tanpa pelunasan itu sendiri) atau menghapusnya.
+- Pembuatan dan perubahan pelunasan serta penghapusan grup berjalan dalam transaksi dengan kunci baris pada grup, sehingga dua request bersamaan tidak bisa sama-sama lolos validasi saldo.
 - Pembuat grup otomatis menjadi `owner`; satu grup punya satu owner dan owner tidak bisa dihapus.
 - Anggota hanya bisa dihapus jika saldonya 0 (soft delete, riwayatnya tetap tampil). Menambah email yang pernah
   dihapus me-restore anggota lama.
@@ -186,7 +187,7 @@ berhalaman memakai format paginator Laravel; hapus berhasil membalas `204`.
 | Anggota | `GET/POST groups/{group}/members`, `PUT/DELETE groups/{group}/members/{member}` |
 | Pengeluaran | `GET/POST groups/{group}/expenses`, `GET/PUT/DELETE groups/{group}/expenses/{expense}` |
 | Saldo | `GET groups/{group}/balances` (saldo dan saran pelunasan) |
-| Pelunasan | `GET/POST groups/{group}/settlements`, `DELETE groups/{group}/settlements/{settlement}` |
+| Pelunasan | `GET/POST groups/{group}/settlements`, `PUT/DELETE groups/{group}/settlements/{settlement}` |
 | Admin | `GET admin/dashboard`, CRUD `admin/users`, CRUD `admin/categories`, `GET admin/groups` dan `admin/groups/{group}` |
 
 Resource di bawah `groups/{group}` selalu dicek milik grup tersebut (*scoped binding*); jika bukan, balasannya 404.
@@ -201,6 +202,9 @@ Resource di bawah `groups/{group}` selalu dicek milik grup tersebut (*scoped bin
 | 422 | Validasi gagal; detail per field ada di `errors` |
 
 Unduhan PDF (`/groups/{group}/report/pdf` dan `/admin/reports/expenses/pdf`) dibuat oleh `ReportService` dan Dompdf.
+Ekspor CSV (`/groups/{group}/report/csv`, filter `date_from` dan `date_to` sama dengan PDF) berisi BOM UTF-8 agar terbuka benar di Excel, dan sel yang diawali `= + - @` diberi tanda kutip untuk mencegah injeksi rumus.
+
+Limit percobaan (throttle): login 5 per menit, register 10 per menit, ganti password 6 per menit. Sesi disimpan di tabel `sessions` (`SESSION_DRIVER=database`), jadi tetap hidup saat container di-recreate.
 
 ## Pengujian
 
@@ -209,6 +213,9 @@ PHPUnit, dengan database MySQL terpisah (`splitbill_test`, lihat `phpunit.xml`) 
 - `tests/Unit`: `SplitCalculator` dan `DebtSimplifier`.
 - `tests/Feature`: autentikasi, hak akses, grup, anggota, pengeluaran, pelunasan, dashboard, laporan, admin, seeder,
   dan `ReferenceExampleTest` yang memverifikasi contoh perhitungan di atas.
+- Frontend: `npm run typecheck` dan `npm run lint` di `frontend/`. `npm run e2e` menjalankan smoke test Playwright terhadap
+  aplikasi yang sedang berjalan (data demo: `SEED_DEMO=true`).
+- CI GitHub Actions (`.github/workflows/ci.yml`) menjalankan `php artisan test` dengan MySQL, serta typecheck, lint, dan build frontend.
 
 ## Infrastruktur
 
@@ -218,3 +225,7 @@ PHPUnit, dengan database MySQL terpisah (`splitbill_test`, lihat `phpunit.xml`) 
 - `deploy/` berisi berkas pendukung untuk menjalankan backend dan database di sebuah VM: skrip penyiapan server,
   konfigurasi Nginx sebagai reverse proxy, dan contoh `.env`. Frontend dapat dipasang terpisah di Vercel dengan `API_URL`
   yang menunjuk ke backend.
+- Healthcheck: `app` diperiksa lewat `/up` dan `web` lewat HTTP; `web` baru dijalankan setelah `app` sehat.
+- `deploy/backup-db.sh` membuat dump MySQL terkompresi ke `backups/` (14 berkas terakhir disimpan) dan bisa dijadwalkan lewat
+  cron; cara memulihkan ada di komentar skrip. `entrypoint.sh` memberi peringatan jika `DB_PASSWORD` masih bawaan di production.
+- Tampilan Blade + Bootstrap lama sengaja dipertahankan karena sebagian pengujian masih memeriksa halamannya.

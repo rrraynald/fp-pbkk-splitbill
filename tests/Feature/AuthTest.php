@@ -57,6 +57,14 @@ class AuthTest extends TestCase
             ->assertStatus(429)->assertJsonPath('message', 'Terlalu banyak percobaan, coba lagi nanti.');
     }
 
+    public function test_register_is_throttled_after_ten_attempts_per_minute(): void
+    {
+        foreach (range(1, 10) as $i) {
+            $this->spa()->postJson('/api/v1/auth/register', [])->assertUnprocessable();
+        }
+        $this->spa()->postJson('/api/v1/auth/register', [])->assertStatus(429);
+    }
+
     public function test_logout_and_me(): void
     {
         $this->getJson('/api/v1/auth/me')->assertUnauthorized()->assertJsonPath('message', 'Silakan login terlebih dahulu.');
