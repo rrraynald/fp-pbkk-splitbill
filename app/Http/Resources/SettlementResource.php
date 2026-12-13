@@ -18,7 +18,10 @@ class SettlementResource extends JsonResource
             'amount' => $this->amount,
             'paid_at' => $this->paid_at->toDateString(),
             'note' => $this->note,
-            'can' => ['delete' => $request->user()->can('delete', $this->resource)],
+            'can' => [
+                'update' => $request->user()->can('update', $this->resource),
+                'delete' => $request->user()->can('delete', $this->resource),
+            ],
         ];
     }
 }

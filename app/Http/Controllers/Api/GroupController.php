@@ -69,11 +69,14 @@ class GroupController extends Controller
     public function destroy(Group $group): Response
     {
         Gate::authorize('delete', $group);
-        $nets = $this->balances->nets($group->members()->pluck('id'));
-        abort_if(collect($nets)->contains(fn ($row) => $row['net'] !== 0), 409, 'Grup hanya bisa dihapus jika semua saldo 0.');
 
-        // Urutan ini menghindari bentrok FK RESTRICT ke group_members.
+        // Cek saldo dan hapus dalam satu transaksi dengan kunci baris agar transaksi baru tidak menyelinap di antaranya.
+        // Urutan hapus menghindari bentrok FK RESTRICT ke group_members.
         DB::transaction(function () use ($group) {
+            Group::whereKey($group->id)->lockForUpdate()->first();
+            $nets = $this->balances->nets($group->members()->pluck('id'));
+            abort_if(collect($nets)->contains(fn ($row) => $row['net'] !== 0), 409, 'Grup hanya bisa dihapus jika semua saldo 0.');
+
             $group->settlements()->delete();
             $group->expenses()->delete();
             $group->members()->withTrashed()->forceDelete();

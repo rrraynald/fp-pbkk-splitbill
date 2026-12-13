@@ -46,6 +46,31 @@ class BalanceService
     }
 
     /**
+     * Aturan pelunasan: pengirim harus berutang, penerima harus berpiutang, nominal tidak melebihi keduanya.
+     * $ignore: pelunasan yang sedang diubah, dihitung seolah-olah belum ada.
+     *
+     * @return array{0:string, 1:string}|null [field, pesan], atau null jika valid
+     */
+    public function settlementProblem(int $from, int $to, int $amount, ?Settlement $ignore = null): ?array
+    {
+        $nets = $this->nets([$from, $to]);
+        if ($ignore) {
+            $nets[$from]['net'] -= $ignore->amount;
+            $nets[$to]['net'] += $ignore->amount;
+        }
+
+        if ($nets[$from]['net'] >= 0) {
+            return ['from_member_id', 'Pengirim tidak punya utang.'];
+        }
+        if ($nets[$to]['net'] <= 0) {
+            return ['to_member_id', 'Penerima tidak punya piutang.'];
+        }
+        $max = min(-$nets[$from]['net'], $nets[$to]['net']);
+
+        return $amount > $max ? ['amount', 'Nominal maksimal Rp'.number_format($max, 0, ',', '.').'.'] : null;
+    }
+
+    /**
      * Saldo anggota aktif dan saran pelunasan satu grup.
      *
      * @return array{members: list<array>, suggestions: list<array>}

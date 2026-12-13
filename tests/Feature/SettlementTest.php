@@ -76,6 +76,34 @@ class SettlementTest extends TestCase
         $this->assertDatabaseCount('settlements', 0);
     }
 
+    public function test_update_changes_amount_date_and_note_within_limits(): void
+    {
+        $id = $this->actingAs($this->ref['budi'])->postJson($this->url, $this->payload(['amount' => 100000]))->json('data.id');
+
+        // Nominal lama tidak dihitung ganda: batas tetap utang Budi, Rp333.333.
+        $this->putJson("{$this->url}/{$id}", ['amount' => 333334, 'paid_at' => '2026-12-06'])
+            ->assertUnprocessable()->assertJsonPath('errors.amount.0', 'Nominal maksimal Rp333.333.');
+
+        $this->putJson("{$this->url}/{$id}", ['amount' => 333333, 'paid_at' => '2026-12-06', 'note' => 'Lunas'])
+            ->assertOk()
+            ->assertJsonPath('data.amount', 333333)
+            ->assertJsonPath('data.paid_at', '2026-12-06')
+            ->assertJsonPath('data.note', 'Lunas')
+            ->assertJsonPath('data.can.update', true);
+
+        $this->getJson("/api/v1/groups/{$this->ref['group']->id}/balances")->assertJsonPath('data.members.1.net', 0);
+        $this->putJson("{$this->url}/{$id}", ['amount' => 0, 'paid_at' => 'kemarin'])->assertJsonValidationErrors(['amount', 'paid_at']);
+    }
+
+    public function test_update_by_creator_or_owner_only(): void
+    {
+        $id = $this->actingAs($this->ref['budi'])->postJson($this->url, $this->payload(['amount' => 100000]))->json('data.id');
+        $body = ['amount' => 120000, 'paid_at' => '2026-12-06'];
+
+        $this->actingAs($this->ref['citra'])->putJson("{$this->url}/{$id}", $body)->assertForbidden();
+        $this->actingAs($this->ref['andi'])->putJson("{$this->url}/{$id}", $body)->assertOk()->assertJsonPath('data.amount', 120000);
+    }
+
     public function test_delete_by_creator_or_owner_only(): void
     {
         $id = $this->actingAs($this->ref['budi'])->postJson($this->url, $this->payload())->json('data.id');
