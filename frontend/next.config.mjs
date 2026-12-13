@@ -13,6 +13,7 @@ export default {
       { source: '/api/:path*', destination: `${api}/api/:path*` },
       { source: '/sanctum/:path*', destination: `${api}/sanctum/:path*` },
       { source: '/groups/:id/report/pdf', destination: `${api}/groups/:id/report/pdf` },
+      { source: '/groups/:id/report/csv', destination: `${api}/groups/:id/report/csv` },
       { source: '/admin/reports/expenses/pdf', destination: `${api}/admin/reports/expenses/pdf` },
     ];
     return proxy;
