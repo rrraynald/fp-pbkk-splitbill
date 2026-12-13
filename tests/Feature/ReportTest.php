@@ -28,6 +28,25 @@ class ReportTest extends TestCase
         }
     }
 
+    public function test_group_csv_downloads_expenses_and_neutralizes_formulas(): void
+    {
+        $ref = $this->reference();
+        $ref['group']->expenses()->where('title', 'Transport')->first()->update(['title' => '=1+1']);
+        $from = now()->subDays(7)->toDateString();
+        $to = now()->toDateString();
+
+        $response = $this->actingAs($ref['budi'])->get("/groups/{$ref['group']->id}/report/csv?date_from={$from}&date_to={$to}");
+        $response->assertOk()->assertDownload("splitbill-liburan-bali-{$from}-{$to}.csv");
+
+        $csv = $response->streamedContent();
+        $this->assertStringStartsWith("\xEF\xBB\xBFTanggal,Keterangan,Kategori,Pembayar,Jumlah (Rp)", $csv);
+        $this->assertStringContainsString("'=1+1", $csv);
+        $this->assertStringContainsString(',900000', $csv);
+        $this->assertCount(4, array_filter(explode("\n", $csv))); // header + 3 pengeluaran
+
+        $this->actingAs(User::factory()->create())->get("/groups/{$ref['group']->id}/report/csv?date_from={$from}&date_to={$to}")->assertForbidden();
+    }
+
     public function test_group_pdf_period_filters_expenses_but_balance_is_current(): void
     {
         $ref = $this->reference();
