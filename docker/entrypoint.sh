@@ -10,6 +10,11 @@ if [ -z "$APP_KEY" ]; then
     export APP_KEY
 fi
 
+# Password database bawaan ("splitbill") hanya pantas untuk lokal.
+if [ "$APP_ENV" = "production" ] && [ "$DB_PASSWORD" = "splitbill" ]; then
+    echo "PERINGATAN: DB_PASSWORD masih bawaan. Isi DB_PASSWORD di .env sebelum dipakai di server publik." >&2
+fi
+
 php artisan migrate --force
 php artisan db:seed --class=ProductionSeeder --force
 
